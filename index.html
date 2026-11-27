@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ไปเที่ยวกัน</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f1ea; --card:#ffffff; --ink:#1f2a2e; --muted:#6b7478; --line:#e7e1d6;
+  --teal:#0f766e; --teal-d:#0b5c56; --teal-l:#e3f2ef; --coral:#e8684a; --coral-l:#fdebe5;
+  --gold:#d99a2b; --red:#c2410c; --green:#15803d;
+  --r:16px; --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(31,42,46,.06);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Thai",system-ui,sans-serif;font-size:16px;line-height:1.45}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px 110px}
+header.top{position:sticky;top:0;z-index:5;background:var(--teal);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px}
+header.top .row{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px}
+header.top h1{font-size:20px;margin:0;flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top .sub{font-size:13px;opacity:.85;font-weight:400}
+.iconbtn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.14);font-size:19px;flex:none}
+.tabs{display:flex;gap:6px;max-width:560px;margin:10px auto 0;background:rgba(0,0,0,.14);padding:4px;border-radius:14px}
+.tabs button{flex:1;padding:8px 4px;border-radius:10px;color:#fff;font-weight:500;font-size:15px;opacity:.85}
+.tabs button.on{background:#fff;color:var(--teal-d);opacity:1;font-weight:600}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;margin-top:14px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.h2{font-size:17px;font-weight:600;margin:22px 2px 4px;display:flex;align-items:center;gap:8px}
+.h2 .tot{margin-left:auto;font-size:15px;color:var(--muted);font-weight:500}
+.trip{display:flex;align-items:center;gap:14px}
+.trip .pin{width:48px;height:48px;border-radius:14px;background:var(--coral-l);display:grid;place-items:center;font-size:24px;flex:none}
+.trip b{display:block;font-size:17px}
+.exp{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:flex-start}
+.exp:first-child{border-top:0;padding-top:2px}
+.exp .t{flex:1;min-width:0}
+.exp .t b{font-weight:600;display:block}
+.exp .amt{text-align:right;white-space:nowrap}
+.exp .amt b{font-size:16px}
+.ph{display:inline-block;margin-top:3px;background:var(--teal-l);color:var(--teal-d);border-radius:8px;padding:1px 8px;font-size:13px;font-weight:600}
+.who{font-size:13px;color:var(--muted);margin-top:3px}
+.fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:calc(env(safe-area-inset-bottom) + 18px);background:var(--coral);color:#fff;border-radius:999px;padding:14px 22px;font-weight:600;font-size:16px;box-shadow:0 6px 18px rgba(232,104,74,.45);z-index:6}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:12px 16px;font-weight:600;background:var(--teal);color:#fff;width:100%}
+.btn.ghost{background:var(--teal-l);color:var(--teal-d)}
+.btn.danger{background:#fff;color:var(--red);border:1.5px solid #f3c7b4}
+.btn:disabled{opacity:.5}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat .box{background:var(--bg);border-radius:12px;padding:12px}
+.stat .box .v{font-size:20px;font-weight:700}
+.big{font-size:30px;font-weight:700;letter-spacing:-.5px}
+.pos{color:var(--green)} .neg{color:var(--red)}
+.person{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.person:first-child{border-top:0}
+.ava{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;font-size:14px;flex:none}
+.person .n{flex:1;min-width:0}
+.legend{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.legend div{display:flex;align-items:center;gap:8px;font-size:14px}
+.legend i{width:12px;height:12px;border-radius:4px;flex:none}
+.legend span{flex:1}
+.empty{text-align:center;padding:36px 16px;color:var(--muted)}
+.empty .e{font-size:44px}
+.banner{background:#fff7e6;border:1px solid #f4dca8;border-radius:14px;padding:14px;margin-top:14px}
+/* sheet */
+.ov{position:fixed;inset:0;background:rgba(15,25,28,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;max-height:92vh;overflow:auto;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+@keyframes fade{from{opacity:0}}
+.sheet h3{margin:0 0 12px;font-size:19px;display:flex;align-items:center}
+.sheet h3 .x{margin-left:auto;font-size:22px;color:var(--muted);width:36px;height:36px}
+label.f{display:block;font-size:14px;font-weight:500;color:var(--muted);margin:14px 0 6px}
+input.i,select.i{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:16px;background:#fff;outline:none}
+input.i:focus,select.i:focus{border-color:var(--teal)}
+.amtrow{display:flex;gap:8px}
+.amtrow input{flex:1}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:3px;flex:none}
+.seg button{padding:9px 14px;border-radius:10px;font-weight:600;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--teal-d);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);border-radius:999px;padding:7px 13px;font-size:15px;background:#fff}
+.chip.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.chip.all{border-style:dashed}
+.chip.all.on{background:var(--coral);border-color:var(--coral);border-style:solid}
+.preview{margin-top:16px;background:var(--teal-l);border-radius:14px;padding:12px 14px;color:var(--teal-d)}
+.preview b{font-size:22px}
+.mrow{display:flex;gap:8px;margin-bottom:8px}
+.mrow input{flex:1}
+.mrow button{width:46px;border-radius:12px;background:var(--coral-l);color:var(--red);font-size:18px}
+.actions{display:flex;gap:10px;margin-top:20px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 14px);background:#1f2a2e;color:#fff;padding:10px 16px;border-radius:12px;z-index:40;font-size:15px;max-width:90%}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#86efac;margin-right:6px;vertical-align:middle}
+.pinbox{font-size:28px;letter-spacing:10px;text-align:center}
+.rnd{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.rnd:first-child{border-top:0}
+.rnd .t{flex:1}
+.ed{color:var(--muted);font-size:13px;padding:6px 8px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SB_URL = "https://qxbafzmitlcysjaihwbu.supabase.co";
+const SB_KEY = "sb_publishable_lkW7duVtdKfwRtpMCUJQ9w_ksJk4sAL";
+const sb = supabase.createClient(SB_URL, SB_KEY);
+
+const CATS = [
+  {id:"food",   name:"อาหาร/เครื่องดื่ม", e:"🍜", c:"#e8684a"},
+  {id:"stay",   name:"ที่พัก",          e:"🏨", c:"#0f766e"},
+  {id:"travel", name:"เดินทาง",         e:"🚗", c:"#3b82c4"},
+  {id:"fun",    name:"เที่ยว/ตั๋ว",       e:"🎡", c:"#d99a2b"},
+  {id:"shop",   name:"ช้อปปิ้ง/ของฝาก",   e:"🛍️", c:"#a855a8"},
+  {id:"other",  name:"อื่นๆ",           e:"📌", c:"#7a8a8e"},
+];
+const CUR = {
+  THB:{s:"฿", n:"บาท"}, MYR:{s:"RM", n:"ริงกิต"}, SGD:{s:"S$", n:"ดอลลาร์สิงคโปร์"},
+  JPY:{s:"¥", n:"เยน"}, KRW:{s:"₩", n:"วอน"}, USD:{s:"$", n:"ดอลลาร์สหรัฐ"},
+  EUR:{s:"€", n:"ยูโร"}, VND:{s:"₫", n:"ดอง"}, LAK:{s:"₭", n:"กีบ"}, CNY:{s:"¥", n:"หยวน"},
+  TWD:{s:"NT$", n:"ดอลลาร์ไต้หวัน"}, HKD:{s:"HK$", n:"ดอลลาร์ฮ่องกง"},
+};
+const AVA = ["#e8684a","#0f766e","#3b82c4","#d99a2b","#a855a8","#15803d","#c2410c","#4f46e5","#be185d","#0e7490"];
+
+const S = { view:"home", tab:"exp", trips:[], trip:null, expenses:[], rounds:[], pinStatus:null, channel:null };
+const $app = document.getElementById("app");
+
+// ---------- helpers ----------
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = (n, d=2) => { const v = Math.round((+n||0)*100)/100; return v.toLocaleString("th-TH",{minimumFractionDigits: Number.isInteger(v)?0:d, maximumFractionDigits:d}); };
+const money = (n, cur="THB") => cur==="THB" ? `${num(n)} ฿` : `${CUR[cur]?.s||cur} ${num(n)}`;
+const rate = () => +S.trip?.rate || 0;
+const toTHB = (a, cur) => cur==="THB" ? +a : (+a) * rate();
+const members = () => S.trip?.members || [];
+const mname = id => members().find(m=>m.id===id)?.name || "(ลบชื่อแล้ว)";
+const mcolor = id => { const i = members().findIndex(m=>m.id===id); return AVA[(i<0?0:i) % AVA.length]; };
+const cat = id => CATS.find(c=>c.id===id) || CATS[5];
+const uid = () => Math.random().toString(36).slice(2,9);
+function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
+function savedPin(){ try{return localStorage.getItem("ptg_pin")||""}catch(e){return ""} }
+function setSavedPin(p){ try{ p?localStorage.setItem("ptg_pin",p):localStorage.removeItem("ptg_pin"); }catch(e){} }
+function sheet(html){ closeSheet(); const o=document.createElement("div"); o.className="ov"; o.id="ov"; o.innerHTML=`<div class="sheet">${html}</div>`; o.addEventListener("click",e=>{ if(e.target===o) closeSheet(); }); document.body.appendChild(o); return o; }
+function closeSheet(){ document.getElementById("ov")?.remove(); }
+const X = `<button class="x" onclick="closeSheet()">✕</button>`;
+
+// ---------- data ----------
+async function loadTrips(){
+  const [{data, error}, st] = await Promise.all([
+    sb.from("trip_trips").select("*").order("created_at",{ascending:false}),
+    sb.rpc("trip_pin_status")
+  ]);
+  if(error){ toast("โหลดข้อมูลไม่ได้ ลองใหม่อีกครั้ง"); return; }
+  S.trips = data || []; S.pinStatus = st.data;
+}
+async function loadTrip(id){
+  const [t, e, r] = await Promise.all([
+    sb.from("trip_trips").select("*").eq("id",id).maybeSingle(),
+    sb.from("trip_expenses").select("*").eq("trip_id",id).order("created_at",{ascending:false}),
+    sb.from("trip_fund_rounds").select("*").eq("trip_id",id).order("created_at",{ascending:true}),
+  ]);
+  S.trip = t.data; S.expenses = e.data||[]; S.rounds = r.data||[];
+}
+let reloadTimer;
+function subscribe(id){
+  if(S.channel){ sb.removeChannel(S.channel); S.channel=null; }
+  if(!id) return;
+  const again = () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(async()=>{ await loadTrip(id); if(!S.trip){ location.hash="#/"; return;} render(); }, 300); };
+  S.channel = sb.channel("trip-"+id)
+    .on("postgres_changes",{event:"*",schema:"public",table:"trip_expenses",filter:`trip_id=eq.${id}`},again)
+    .on("postgres_changes",{event:"*",schema:"public",table:"trip_fund_rounds",filter:`trip_id=eq.${id}`},again)
+    .on("postgres_changes",{event:"*",schema:"public",table:"trip_trips",filter:`id=eq.${id}`},again)
+    .subscribe();
+}
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") route(true); });
+
+// ---------- PIN ----------
+function askPin(title="ใส่ PIN เจ้าของทริป"){
+  return new Promise(res=>{
+    const saved = savedPin();
+    const tryPin = async (p) => {
+      const {data, error} = await sb.rpc("trip_check_pin",{p_pin:p});
+      if(error){ toast(/locked/.test(error.message)?"ใส่ผิดหลายครั้ง ล็อก 15 นาที":"ตรวจ PIN ไม่ได้"); return false; }
+      return data===true;
+    };
+    const show = () => {
+      sheet(`<h3>🔒 ${esc(title)} ${X}</h3>
+        <p class="muted small" style="margin:0">เฉพาะเจ้าของทริปเท่านั้น</p>
+        <input id="pin" class="i pinbox" type="password" inputmode="numeric" maxlength="6" autocomplete="off" style="margin-top:14px">
+        <div class="actions"><button class="btn" id="ok">ยืนยัน</button></div>`);
+      const inp = document.getElementById("pin"); setTimeout(()=>inp.focus(),50);
+      const go = async () => {
+        const p = inp.value.trim(); if(!p) return;
+        document.getElementById("ok").disabled = true;
+        if(await tryPin(p)){ setSavedPin(p); closeSheet(); res(p); }
+        else { document.getElementById("ok").disabled=false; inp.value=""; toast("PIN ไม่ถูกต้อง"); }
+      };
+      document.getElementById("ok").onclick = go;
+      inp.onkeydown = e => { if(e.key==="Enter") go(); };
+      document.getElementById("ov").querySelector(".x").onclick = ()=>{ closeSheet(); res(null); };
+    };
+    if(saved){ tryPin(saved).then(ok=>{ if(ok) res(saved); else { setSavedPin(""); show(); } }); }
+    else show();
+  });
+}
+function setupPinSheet(){
+  sheet(`<h3>ตั้ง PIN เจ้าของแอป ${X}</h3>
+    <p class="muted small" style="margin:0">ใช้ PIN นี้ตอนสร้างทริป แก้ตั้งค่า และลบทริป ตั้งได้ครั้งเดียว ใช้ตัวเลข 4–6 หลัก</p>
+    <label class="f">PIN</label><input id="p1" class="i pinbox" type="password" inputmode="numeric" maxlength="6">
+    <label class="f">ใส่ PIN อีกครั้ง</label><input id="p2" class="i pinbox" type="password" inputmode="numeric" maxlength="6">
+    <div class="actions"><button class="btn" id="ok">บันทึก PIN</button></div>`);
+  document.getElementById("ok").onclick = async () => {
+    const a = p1.value.trim(), b = p2.value.trim();
+    if(!/^\d{4,6}$/.test(a)) return toast("PIN ต้องเป็นตัวเลข 4–6 หลัก");
+    if(a!==b) return toast("PIN สองช่องไม่ตรงกัน");
+    const {data, error} = await sb.rpc("trip_set_pin",{p_new:a});
+    if(error || !data) return toast("ตั้ง PIN ไม่ได้ (อาจตั้งไว้แล้ว)");
+    setSavedPin(a); closeSheet(); toast("ตั้ง PIN เรียบร้อย"); S.pinStatus="set"; render();
+  };
+}
+
+// ---------- calculations ----------
+function calc(){
+  const ms = members();
+  const per = {}; ms.forEach(m=>per[m.id]={spent:0, paid:0});
+  const byCat = {}; let total=0; const spentCur={};
+  for(const e of S.expenses){
+    const thb = toTHB(e.amount, e.currency);
+    total += thb;
+    byCat[e.category] = (byCat[e.category]||0) + thb;
+    spentCur[e.currency] = (spentCur[e.currency]||0) + (+e.amount);
+    const sh = (e.sharers||[]).filter(id=>per[id]);
+    if(sh.length){ const each = thb/sh.length; sh.forEach(id=>per[id].spent+=each); }
+  }
+  const fundCur = {};
+  for(const r of S.rounds){
+    const ps = (r.payers||[]).filter(id=>per[id]);
+    fundCur[r.currency] = (fundCur[r.currency]||0) + (+r.per_head)*ps.length;
+    ps.forEach(id=>per[id].paid += toTHB(r.per_head, r.currency));
+  }
+  return {per, byCat, total, spentCur, fundCur};
+}
+
+// ---------- views ----------
+function render(){
+  if(S.view==="home") return renderHome();
+  if(S.view==="trip") return renderTrip();
+}
+function renderHome(){
+  const list = S.trips.map(t=>`
+    <a class="card trip" href="#/trip/${t.id}" style="text-decoration:none;color:inherit">
+      <div class="pin">🧳</div>
+      <div style="flex:1;min-width:0"><b>${esc(t.name)}</b>
+        <span class="muted small">${t.place?esc(t.place)+" · ":""}${(t.members||[]).length} คน${t.currency2?" · ฿ + "+(CUR[t.currency2]?.s||t.currency2):""}</span></div>
+      <span class="muted">›</span>
+    </a>`).join("");
+  $app.innerHTML = `
+    <header class="top"><div class="row"><h1>✈️ ไปเที่ยวกัน</h1></div></header>
+    <div class="wrap">
+      ${S.pinStatus==="unset" ? `<div class="banner"><b>เริ่มต้นใช้งาน</b><div class="small muted" style="margin:4px 0 10px">เจ้าของแอปตั้ง PIN ก่อน เพื่อให้สร้างและลบทริปได้คนเดียว</div><button class="btn" onclick="setupPinSheet()">ตั้ง PIN เจ้าของแอป</button></div>`:""}
+      <div class="h2">ทริปของเรา</div>
+      ${list || `<div class="empty"><div class="e">🗺️</div>ยังไม่มีทริป<br><span class="small">เจ้าของแอปกด "สร้างทริป" ด้านล่าง</span></div>`}
+    </div>
+    ${S.pinStatus==="set" ? `<button class="fab" onclick="tripSettings(null)">+ สร้างทริป</button>`:""}`;
+}
+
+function renderTrip(){
+  const t = S.trip;
+  if(!t){ $app.innerHTML = `<div class="wrap"><div class="empty"><div class="e">🔍</div>ไม่พบทริปนี้<br><a href="#/">กลับหน้าแรก</a></div></div>`; return; }
+  const tabs = [["exp","รายจ่าย"],["fund","กองกลาง"],["sum","สรุป"]];
+  let body = S.tab==="exp" ? viewExpenses() : S.tab==="fund" ? viewFund() : viewSummary();
+  $app.innerHTML = `
+    <header class="top">
+      <div class="row">
+        <a class="iconbtn" href="#/" style="text-decoration:none">‹</a>
+        <h1>${esc(t.name)}<div class="sub"><span class="live"></span>${t.place?esc(t.place)+" · ":""}${members().length} คน${t.currency2?` · 1 ${CUR[t.currency2]?.s||t.currency2} = ${num(rate(),4)} ฿`:""}</div></h1>
+        <button class="iconbtn" onclick="tripSettings(S.trip)" title="ตั้งค่าทริป">⚙️</button>
+      </div>
+      <div class="tabs">${tabs.map(([k,n])=>`<button class="${S.tab===k?"on":""}" onclick="S.tab='${k}';render();scrollTo(0,0)">${n}</button>`).join("")}</div>
+    </header>
+    <div class="wrap">${body}</div>
+    ${S.tab==="exp" ? `<button class="fab" onclick="expenseForm()">+ จดรายจ่าย</button>` : S.tab==="fund" ? `<button class="fab" onclick="roundForm()">+ เก็บเงินรอบใหม่</button>`:""}`;
+}
+
+function sharerText(ids){
+  const ms = members();
+  const valid = (ids||[]).filter(id=>ms.some(m=>m.id===id));
+  if(ms.length && valid.length===ms.length) return `ทุกคน (${valid.length})`;
+  return valid.map(mname).join(", ") || "-";
+}
+function viewExpenses(){
+  if(!members().length) return `<div class="empty"><div class="e">👥</div>ยังไม่มีรายชื่อเพื่อนในทริป<br><span class="small">เจ้าของทริปกด ⚙️ เพื่อเพิ่มรายชื่อ</span></div>`;
+  if(!S.expenses.length) return `<div class="empty"><div class="e">🧾</div>ยังไม่มีรายจ่าย<br><span class="small">กด "+ จดรายจ่าย" ได้เลย ทุกคนช่วยกันจดได้</span></div>`;
+  const {total} = calc();
+  let html = `<div class="card"><div class="muted small">ใช้ไปทั้งหมด</div><div class="big">${money(total)}</div></div>`;
+  for(const c of CATS){
+    const items = S.expenses.filter(e=>(cat(e.category).id)===c.id);
+    if(!items.length) continue;
+    const sub = items.reduce((s,e)=>s+toTHB(e.amount,e.currency),0);
+    html += `<div class="h2">${c.e} ${c.name}<span class="tot">${money(sub)}</span></div><div class="card" style="margin-top:6px">`;
+    for(const e of items){
+      const n = (e.sharers||[]).filter(id=>members().some(m=>m.id===id)).length;
+      const each = n? e.amount/n : 0;
+      const foreign = e.currency!=="THB";
+      html += `<div class="exp" onclick="expenseForm('${e.id}')">
+        <div class="t"><b>${esc(e.title)}</b>
+          <div class="who">หาร ${n} · ${esc(sharerText(e.sharers))}</div></div>
+        <div class="amt"><b>${money(e.amount,e.currency)}</b>${foreign?`<div class="small muted">≈ ${money(toTHB(e.amount,e.currency))}</div>`:""}
+          <div class="ph">คนละ ${money(each,e.currency)}</div>${foreign?`<div class="small muted">≈ ${money(toTHB(each,e.currency))}</div>`:""}</div>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+  return html;
+}
+
+function viewFund(){
+  const ms = members();
+  if(!ms.length) return `<div class="empty"><div class="e">👥</div>เพิ่มรายชื่อเพื่อนในตั้งค่าทริปก่อนนะ</div>`;
+  const {per, spentCur, fundCur} = calc();
+  const curs = ["THB"]; if(S.trip.currency2) curs.push(S.trip.currency2);
+  const boxes = curs.map(c=>{
+    const left = (fundCur[c]||0) - (spentCur[c]||0);
+    return `<div class="box"><div class="small muted">เหลือ (${CUR[c]?.n||c})</div><div class="v ${left<0?"neg":""}">${money(left,c)}</div>
+      <div class="small muted">เก็บ ${money(fundCur[c]||0,c)}<br>ใช้ ${money(spentCur[c]||0,c)}</div></div>`;
+  }).join("");
+  const rounds = S.rounds.map((r,i)=>{
+    const n = (r.payers||[]).filter(id=>per[id]).length;
+    return `<div class="rnd"><div class="t"><b>${esc(r.label||("รอบที่ "+(i+1)))}</b>
+      <div class="small muted">หัวละ ${money(r.per_head,r.currency)} × ${n} คน = ${money(r.per_head*n,r.currency)}</div>
+      ${n<ms.length?`<div class="small muted">${esc(sharerText(r.payers))}</div>`:""}</div>
+      <button class="ed" onclick="roundForm('${r.id}')">แก้ไข</button></div>`;
+  }).join("");
+  const people = ms.map(m=>{
+    const p = per[m.id], d = p.paid - p.spent;
+    return `<div class="person"><div class="ava" style="background:${mcolor(m.id)}">${esc(m.name.slice(0,1))}</div>
+      <div class="n"><b>${esc(m.name)}</b><div class="small muted">จ่ายเข้ากองกลาง ${money(p.paid)} · ใช้ไป ${money(p.spent)}</div></div>
+      <div style="text-align:right">${Math.abs(d)<0.005?`<b class="muted">พอดี</b>`: d>0?`<div class="small muted">ได้คืน</div><b class="pos">${money(d)}</b>`:`<div class="small muted">ต้องจ่ายเพิ่ม</div><b class="neg">${money(-d)}</b>`}</div></div>`;
+  }).join("");
+  return `
+    <div class="card"><div class="muted small" style="margin-bottom:8px">💰 เงินกองกลางคงเหลือ</div><div class="stat">${boxes}</div>
+      ${S.trip.currency2?`<div class="small muted" style="margin-top:10px">เช็กกับเงินจริงในกระเป๋าคนถือเงินได้ทีละสกุล</div>`:""}</div>
+    <div class="h2">รอบที่เก็บเงิน</div>
+    <div class="card" style="margin-top:6px">${rounds || `<div class="muted small">ยังไม่ได้เก็บเงิน กด "+ เก็บเงินรอบใหม่"</div>`}</div>
+    <div class="h2">ใครได้คืน ใครต้องจ่ายเพิ่ม</div>
+    <div class="card" style="margin-top:6px">${people}
+      <div class="small muted" style="margin-top:10px">คิดเป็นเงินบาททั้งหมด${S.trip.currency2?` (1 ${CUR[S.trip.currency2]?.s} = ${num(rate(),4)} ฿)`:""} · ใช้ไป = ส่วนที่หารของแต่ละคน</div></div>`;
+}
+
+function donut(parts){
+  const tot = parts.reduce((s,p)=>s+p.v,0); if(!tot) return "";
+  const R=52, C=2*Math.PI*R; let off=0;
+  const segs = parts.map(p=>{ const len = p.v/tot*C; const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${p.c}" stroke-width="22" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`; off+=len; return s; }).join("");
+  return `<svg width="140" height="140" viewBox="0 0 140 140" style="flex:none">${segs}</svg>`;
+}
+function viewSummary(){
+  const {per, byCat, total, spentCur} = calc();
+  if(!S.expenses.length) return `<div class="empty"><div class="e">📊</div>ยังไม่มีข้อมูลให้สรุป</div>`;
+  const parts = CATS.filter(c=>byCat[c.id]).map(c=>({...c, v:byCat[c.id]})).sort((a,b)=>b.v-a.v);
+  const legend = parts.map(p=>`<div><i style="background:${p.c}"></i><span>${p.e} ${p.name}</span><b>${Math.round(p.v/total*100)}%</b></div>`).join("");
+  const catRows = parts.map(p=>`<div class="person"><div class="ava" style="background:${p.c}">${p.e}</div><div class="n"><b>${p.name}</b><div class="small muted">${S.expenses.filter(e=>cat(e.category).id===p.id).length} รายการ</div></div><b>${money(p.v)}</b></div>`).join("");
+  const ppl = members().map(m=>`<div class="person"><div class="ava" style="background:${mcolor(m.id)}">${esc(m.name.slice(0,1))}</div><div class="n"><b>${esc(m.name)}</b></div><b>${money(per[m.id].spent)}</b></div>`).join("");
+  const curBox = S.trip.currency2 ? `<div class="stat" style="margin-top:12px">
+      <div class="box"><div class="small muted">จ่ายเป็นเงินบาท</div><div class="v">${money(spentCur.THB||0)}</div></div>
+      <div class="box"><div class="small muted">จ่ายเป็น${CUR[S.trip.currency2]?.n||S.trip.currency2}</div><div class="v">${money(spentCur[S.trip.currency2]||0,S.trip.currency2)}</div><div class="small muted">≈ ${money(toTHB(spentCur[S.trip.currency2]||0,S.trip.currency2))}</div></div></div>`:"";
+  return `
+    <div class="card"><div class="muted small">ค่าใช้จ่ายทั้งทริป (คิดเป็นบาท)</div><div class="big">${money(total)}</div>
+      <div class="small muted">${S.expenses.length} รายการ</div>${curBox}</div>
+    <div class="card"><div style="display:flex;gap:16px;align-items:center">${donut(parts)}<div class="legend">${legend}</div></div></div>
+    <div class="h2">แยกตามหมวด</div><div class="card" style="margin-top:6px">${catRows}</div>
+    <div class="h2">แต่ละคนใช้ไป</div><div class="card" style="margin-top:6px">${ppl}</div>`;
+}
+
+// ---------- forms ----------
+function chipsHTML(sel){
+  const ms = members(); const all = ms.length && ms.every(m=>sel.includes(m.id));
+  return `<button type="button" class="chip all ${all?"on":""}" data-all="1">ทั้งหมด</button>` +
+    ms.map(m=>`<button type="button" class="chip ${sel.includes(m.id)?"on":""}" data-id="${m.id}">${esc(m.name)}</button>`).join("");
+}
+function bindChips(box, sel, onChange){
+  box.onclick = e => {
+    const b = e.target.closest(".chip"); if(!b) return;
+    const ms = members();
+    if(b.dataset.all){ const all = ms.every(m=>sel.includes(m.id)); sel.length=0; if(!all) ms.forEach(m=>sel.push(m.id)); }
+    else { const i = sel.indexOf(b.dataset.id); i>=0 ? sel.splice(i,1) : sel.push(b.dataset.id); }
+    box.innerHTML = chipsHTML(sel); onChange && onChange();
+  };
+}
+function curSeg(cur){
+  if(!S.trip.currency2) return "";
+  return `<div class="seg" id="cur">${["THB",S.trip.currency2].map(c=>`<button type="button" data-c="${c}" class="${cur===c?"on":""}">${CUR[c]?.s||c}</button>`).join("")}</div>`;
+}
+function expenseForm(id){
+  const e = id ? S.expenses.find(x=>x.id===id) : null;
+  const sel = e ? [...(e.sharers||[])].filter(i=>members().some(m=>m.id===i)) : members().map(m=>m.id);
+  let cur = e?.currency || "THB", category = e?.category || "food";
+  sheet(`<h3>${e?"แก้ไขรายจ่าย":"จดรายจ่าย"} ${X}</h3>
+    <label class="f">รายการ</label><input id="ti" class="i" placeholder="เช่น ข้าวมันไก่ มื้อเที่ยง" value="${esc(e?.title||"")}">
+    <label class="f">จำนวนเงิน</label>
+    <div class="amtrow"><input id="am" class="i" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="${e?e.amount:""}">${curSeg(cur)}</div>
+    <label class="f">หมวดหมู่</label><div class="chips" id="cat">${CATS.map(c=>`<button type="button" class="chip ${category===c.id?"on":""}" data-c="${c.id}">${c.e} ${c.name}</button>`).join("")}</div>
+    <label class="f">หารกับใครบ้าง</label><div class="chips" id="sh">${chipsHTML(sel)}</div>
+    <div class="preview" id="pv"></div>
+    <div class="actions">${e?`<button class="btn danger" id="del" style="width:auto">ลบ</button>`:""}<button class="btn" id="save">บันทึก</button></div>`);
+  const pv = document.getElementById("pv");
+  const upd = () => {
+    const a = +document.getElementById("am").value || 0; const n = sel.length;
+    if(!n){ pv.innerHTML = `ยังไม่ได้เลือกคนหาร`; return; }
+    const each = a/n;
+    pv.innerHTML = `หาร ${n} คน → คนละ <b>${money(each,cur)}</b>${cur!=="THB"?`<div class="small">≈ ${money(toTHB(each,cur))} ต่อคน · รวม ≈ ${money(toTHB(a,cur))}</div>`:""}`;
+  };
+  document.getElementById("am").oninput = upd;
+  bindChips(document.getElementById("sh"), sel, upd);
+  document.getElementById("cat").onclick = ev => { const b=ev.target.closest(".chip"); if(!b) return; category=b.dataset.c; document.querySelectorAll("#cat .chip").forEach(x=>x.classList.toggle("on",x===b)); };
+  const cs = document.getElementById("cur");
+  if(cs) cs.onclick = ev => { const b=ev.target.closest("button"); if(!b) return; cur=b.dataset.c; cs.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); upd(); };
+  upd();
+  if(!e) setTimeout(()=>document.getElementById("ti").focus(),80);
+  document.getElementById("save").onclick = async () => {
+    const title = document.getElementById("ti").value.trim(); const amount = +document.getElementById("am").value;
+    if(!title) return toast("ใส่ชื่อรายการก่อนนะ");
+    if(!(amount>0)) return toast("ใส่จำนวนเงินก่อนนะ");
+    if(!sel.length) return toast("เลือกคนหารอย่างน้อย 1 คน");
+    const row = {trip_id:S.trip.id, title, amount, currency:cur, category, sharers:sel};
+    const btn = document.getElementById("save"); btn.disabled = true;
+    const {error} = e ? await sb.from("trip_expenses").update(row).eq("id",e.id) : await sb.from("trip_expenses").insert(row);
+    if(error){ btn.disabled=false; return toast("บันทึกไม่ได้ ลองใหม่"); }
+    closeSheet(); toast("บันทึกแล้ว"); await loadTrip(S.trip.id); render();
+  };
+  if(e) document.getElementById("del").onclick = async () => {
+    if(!confirmInline("del")) return;
+    await sb.from("trip_expenses").delete().eq("id",e.id); closeSheet(); toast("ลบแล้ว"); await loadTrip(S.trip.id); render();
+  };
+}
+// two-tap confirm (avoid browser dialogs)
+function confirmInline(btnId){
+  const b = document.getElementById(btnId);
+  if(b.dataset.armed) return true;
+  b.dataset.armed = "1"; const old = b.textContent; b.textContent = "กดอีกครั้งเพื่อยืนยัน";
+  setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.textContent = old; } }, 3000);
+  return false;
+}
+function roundForm(id){
+  const r = id ? S.rounds.find(x=>x.id===id) : null;
+  const sel = r ? [...(r.payers||[])].filter(i=>members().some(m=>m.id===i)) : members().map(m=>m.id);
+  let cur = r?.currency || "THB";
+  sheet(`<h3>${r?"แก้ไขรอบเก็บเงิน":"เก็บเงินกองกลาง"} ${X}</h3>
+    <label class="f">ชื่อรอบ</label><input id="lb" class="i" placeholder="รอบที่ ${S.rounds.length+1}" value="${esc(r?.label||"")}">
+    <label class="f">เก็บหัวละ</label>
+    <div class="amtrow"><input id="am" class="i" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="${r?r.per_head:""}">${curSeg(cur)}</div>
+    <label class="f">ใครจ่ายรอบนี้</label><div class="chips" id="sh">${chipsHTML(sel)}</div>
+    <div class="preview" id="pv"></div>
+    <div class="actions">${r?`<button class="btn danger" id="del" style="width:auto">ลบ</button>`:""}<button class="btn" id="save">บันทึก</button></div>`);
+  const pv = document.getElementById("pv");
+  const upd = () => { const a=+document.getElementById("am").value||0; pv.innerHTML = `${sel.length} คน × ${money(a,cur)} = <b>${money(a*sel.length,cur)}</b>`; };
+  document.getElementById("am").oninput = upd; bindChips(document.getElementById("sh"), sel, upd);
+  const cs = document.getElementById("cur");
+  if(cs) cs.onclick = ev => { const b=ev.target.closest("button"); if(!b) return; cur=b.dataset.c; cs.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); upd(); };
+  upd();
+  document.getElementById("save").onclick = async () => {
+    const per_head = +document.getElementById("am").value;
+    if(!(per_head>0)) return toast("ใส่จำนวนเงินต่อหัวก่อนนะ");
+    if(!sel.length) return toast("เลือกคนจ่ายอย่างน้อย 1 คน");
+    const row = {trip_id:S.trip.id, label:document.getElementById("lb").value.trim()||null, per_head, currency:cur, payers:sel};
+    const {error} = r ? await sb.from("trip_fund_rounds").update(row).eq("id",r.id) : await sb.from("trip_fund_rounds").insert(row);
+    if(error) return toast("บันทึกไม่ได้ ลองใหม่");
+    closeSheet(); toast("บันทึกแล้ว"); await loadTrip(S.trip.id); render();
+  };
+  if(r) document.getElementById("del").onclick = async () => {
+    if(!confirmInline("del")) return;
+    await sb.from("trip_fund_rounds").delete().eq("id",r.id); closeSheet(); toast("ลบแล้ว"); await loadTrip(S.trip.id); render();
+  };
+}
+
+async function tripSettings(t){
+  const pin = await askPin(t ? "ตั้งค่าทริป" : "สร้างทริปใหม่");
+  if(!pin) return;
+  const ms = (t?.members||[]).map(m=>({...m}));
+  if(!t) ms.push({id:uid(), name:""});
+  const curOpts = `<option value="">ไม่มี (ใช้แต่เงินบาท)</option>` + Object.entries(CUR).filter(([k])=>k!=="THB").map(([k,v])=>`<option value="${k}" ${t?.currency2===k?"selected":""}>${v.n} (${v.s})</option>`).join("");
+  sheet(`<h3>${t?"ตั้งค่าทริป":"สร้างทริปใหม่"} ${X}</h3>
+    <label class="f">ชื่อทริป</label><input id="nm" class="i" placeholder="เช่น มาเลย์ ธ.ค. 69" value="${esc(t?.name||"")}">
+    <label class="f">เที่ยวที่ไหน</label><input id="pl" class="i" placeholder="เช่น กัวลาลัมเปอร์ ปีนัง" value="${esc(t?.place||"")}">
+    <label class="f">ใครไปบ้าง</label><div id="ms"></div>
+    <button class="btn ghost" id="addm" type="button">+ เพิ่มชื่อ</button>
+    <label class="f">สกุลเงินต่างประเทศ</label><select id="c2" class="i">${curOpts}</select>
+    <div id="rateBox"><label class="f">เรทแลกเงิน (ที่แลกมาจริง)</label>
+      <div class="amtrow" style="align-items:center"><span id="rl" style="white-space:nowrap">1 RM =</span><input id="rt" class="i" type="number" inputmode="decimal" step="0.0001" min="0" value="${t?.rate||""}" placeholder="0.00"><span>บาท</span></div></div>
+    <div class="actions"><button class="btn" id="save">บันทึก</button></div>
+    ${t?`<div class="actions"><button class="btn danger" id="del">ลบทริปนี้</button></div>
+      <div class="actions"><button class="btn ghost" id="share">📤 แชร์ลิงก์ทริปให้เพื่อน</button></div>`:""}`);
+  const msBox = document.getElementById("ms");
+  const drawMs = () => {
+    msBox.innerHTML = ms.map((m,i)=>`<div class="mrow"><input class="i" data-i="${i}" placeholder="ชื่อเพื่อน" value="${esc(m.name)}"><button type="button" data-rm="${i}">✕</button></div>`).join("");
+  };
+  msBox.oninput = e => { const i = e.target.dataset.i; if(i!==undefined) ms[i].name = e.target.value; };
+  msBox.onclick = e => { const i = e.target.dataset.rm; if(i!==undefined){ ms.splice(+i,1); drawMs(); } };
+  document.getElementById("addm").onclick = () => { ms.push({id:uid(), name:""}); drawMs(); msBox.querySelector(`[data-i="${ms.length-1}"]`).focus(); };
+  drawMs();
+  const c2 = document.getElementById("c2");
+  const updRate = () => { document.getElementById("rateBox").style.display = c2.value?"":"none"; document.getElementById("rl").textContent = `1 ${CUR[c2.value]?.s||""} =`; };
+  c2.onchange = updRate; updRate();
+  document.getElementById("save").onclick = async () => {
+    const name = document.getElementById("nm").value.trim();
+    if(!name) return toast("ใส่ชื่อทริปก่อนนะ");
+    const members = ms.map(m=>({id:m.id, name:m.name.trim()})).filter(m=>m.name);
+    const currency2 = c2.value; const r = +document.getElementById("rt").value;
+    if(currency2 && !(r>0)) return toast("ใส่เรทแลกเงินก่อนนะ");
+    const {data, error} = await sb.rpc("trip_save",{p_pin:pin, p_id:t?.id||null, p_name:name, p_place:document.getElementById("pl").value.trim(), p_members:members, p_currency2:currency2, p_rate:currency2?r:null});
+    if(error || !data){ setSavedPin(""); return toast("บันทึกไม่ได้ (PIN อาจไม่ถูกต้อง)"); }
+    closeSheet(); toast("บันทึกแล้ว");
+    if(!t) location.hash = "#/trip/"+data; else { await loadTrip(t.id); render(); }
+  };
+  if(t){
+    document.getElementById("del").onclick = async () => {
+      if(!confirmInline("del")) return;
+      const {data} = await sb.rpc("trip_delete",{p_pin:pin, p_id:t.id});
+      if(!data) return toast("ลบไม่ได้");
+      closeSheet(); toast("ลบทริปแล้ว"); location.hash = "#/";
+    };
+    document.getElementById("share").onclick = async () => {
+      const url = location.href.split("#")[0] + "#/trip/" + t.id;
+      const text = `มาจดค่าใช้จ่ายทริป "${t.name}" ด้วยกัน 👉 ${url}`;
+      if(navigator.share){ try{ await navigator.share({title:"ไปเที่ยวกัน", text, url}); }catch(e){} }
+      else { try{ await navigator.clipboard.writeText(text); toast("คัดลอกลิงก์แล้ว"); }catch(e){ toast(url); } }
+    };
+  }
+}
+
+// ---------- router ----------
+async function route(silent){
+  const m = location.hash.match(/^#\/trip\/([0-9a-f-]{36})/);
+  if(m){
+    if(!silent){ S.tab = S.trip?.id===m[1] ? S.tab : "exp"; }
+    S.view="trip"; await loadTrip(m[1]);
+    if(!silent || S.channel?.topic !== "realtime:trip-"+m[1]) subscribe(m[1]);
+  } else {
+    S.view="home"; subscribe(null); await loadTrips();
+  }
+  if(!document.getElementById("ov") || !silent) { if(!silent) closeSheet(); render(); }
+}
+window.addEventListener("hashchange", ()=>route(false));
+$app.innerHTML = `<div class="empty" style="padding-top:40vh">กำลังโหลด…</div>`;
+route(false);
+
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>

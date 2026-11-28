@@ -131,7 +131,7 @@ const CUR = {
 };
 const AVA = ["#e8684a","#0f766e","#3b82c4","#d99a2b","#a855a8","#15803d","#c2410c","#4f46e5","#be185d","#0e7490"];
 
-const S = { view:"home", tab:"exp", trips:[], trip:null, expenses:[], rounds:[], pinStatus:null, channel:null };
+const S = { view:"home", tab:"exp", trips:[], trip:null, expenses:[], rounds:[], owner:null, shared:[] };
 const $app = document.getElementById("app");
 
 // ---------- helpers ----------
@@ -146,8 +146,8 @@ const mcolor = id => { const i = members().findIndex(m=>m.id===id); return AVA[(
 const cat = id => CATS.find(c=>c.id===id) || CATS[5];
 const uid = () => Math.random().toString(36).slice(2,9);
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
-function savedPin(){ try{return localStorage.getItem("ptg_pin")||""}catch(e){return ""} }
-function setSavedPin(p){ try{ p?localStorage.setItem("ptg_pin",p):localStorage.removeItem("ptg_pin"); }catch(e){} }
+function auth(){ try{ return JSON.parse(localStorage.getItem("ptg_auth")||"null"); }catch(e){ return null; } }
+function setAuth(a){ try{ a?localStorage.setItem("ptg_auth",JSON.stringify(a)):localStorage.removeItem("ptg_auth"); localStorage.removeItem("ptg_pin"); }catch(e){} }
 function sheet(html){ closeSheet(); document.body.classList.add("lock"); const o=document.createElement("div"); o.className="ov"; o.id="ov"; o.innerHTML=`<div class="sheet">${html}</div>`; o.addEventListener("click",e=>{ if(e.target===o) closeSheet(); }); document.body.appendChild(o); return o; }
 function closeSheet(){ document.getElementById("ov")?.remove(); document.body.classList.remove("lock"); }
 const X = `<button class="x" onclick="closeSheet()">✕</button>`;
@@ -158,15 +158,14 @@ function setMyTrips(a){ try{ localStorage.setItem("ptg_trips", JSON.stringify(a)
 function rememberTrip(t){ const a = myTrips().filter(x=>x.code!==t.short_code); a.unshift({code:t.short_code, name:t.name, place:t.place||"", n:(t.members||[]).length, c2:t.currency2||""}); setMyTrips(a); }
 function forgetTrip(code){ setMyTrips(myTrips().filter(x=>x.code!==code)); }
 async function loadTrips(){
-  const st = await sb.rpc("trip_pin_status"); S.pinStatus = st.data;
-  S.owner = false;
-  let list = myTrips().map(x=>({short_code:x.code, name:x.name, place:x.place, members:{length:x.n}, currency2:x.c2}));
-  const pin = savedPin();
-  if(pin){
-    const {data} = await sb.rpc("trip_list",{p_pin:pin});
-    if(Array.isArray(data)){ list = data; S.owner = true; } else setSavedPin("");
+  S.owner = null; S.trips = [];
+  const a = auth();
+  if(a){
+    const {data} = await sb.rpc("trip_list",{p_user:a.user, p_pin:a.pin});
+    if(Array.isArray(data)){ S.trips = data; S.owner = a; } else setAuth(null);
   }
-  S.trips = list;
+  const own = new Set(S.trips.map(t=>t.short_code));
+  S.shared = myTrips().filter(x=>!own.has(x.code)).map(x=>({short_code:x.code, name:x.name, place:x.place, members:{length:x.n}, currency2:x.c2}));
 }
 let lastJSON = "";
 async function loadTrip(key){
@@ -192,48 +191,70 @@ function subscribe(key){
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") route(true); });
 const tkey = () => S.trip.short_code;
 
-// ---------- PIN ----------
-function askPin(title="ใส่ PIN เจ้าของทริป"){
+// ---------- owner login ----------
+function loginSheet(title){
   return new Promise(res=>{
-    const saved = savedPin();
-    const tryPin = async (p) => {
-      const {data, error} = await sb.rpc("trip_check_pin",{p_pin:p});
-      if(error){ toast(/locked/.test(error.message)?"ใส่ผิดหลายครั้ง ล็อก 15 นาที":"ตรวจ PIN ไม่ได้"); return false; }
-      return data===true;
+    sheet(`<h3>🔒 ${esc(title)} ${X}</h3>
+      <p class="muted small" style="margin:0">สำหรับเจ้าของทริปเท่านั้น</p>
+      <label class="f">ชื่อผู้ใช้</label><input id="un" class="i" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(localStorage.getItem("ptg_lastuser")||"")}">
+      <label class="f">PIN</label><input id="pin" class="i pinbox" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+      <div class="foot"><div class="actions"><button class="btn" id="ok">เข้าสู่ระบบ</button></div></div>`);
+    const un = document.getElementById("un"), pin = document.getElementById("pin");
+    setTimeout(()=>(un.value?pin:un).focus(),60);
+    const go = async () => {
+      const u = un.value.trim(), p = pin.value.trim(); if(!u || !p) return toast("ใส่ชื่อผู้ใช้และ PIN");
+      const ok = document.getElementById("ok"); ok.disabled = true;
+      const {data, error} = await sb.rpc("trip_login",{p_user:u, p_pin:p});
+      ok.disabled = false;
+      if(error) return toast(/locked/.test(error.message)?"ใส่ PIN ผิดหลายครั้ง ล็อก 15 นาที":"เข้าสู่ระบบไม่ได้ ลองใหม่");
+      if(!data){ pin.value=""; return toast("ชื่อผู้ใช้หรือ PIN ไม่ถูกต้อง"); }
+      try{ localStorage.setItem("ptg_lastuser", data.username); }catch(e){}
+      setAuth({user:data.username, pin:p, id:data.id, sup:data.is_super});
+      closeSheet(); res(auth());
     };
-    const show = () => {
-      sheet(`<h3>🔒 ${esc(title)} ${X}</h3>
-        <p class="muted small" style="margin:0">เฉพาะเจ้าของทริปเท่านั้น</p>
-        <input id="pin" class="i pinbox" type="password" inputmode="numeric" maxlength="6" autocomplete="off" style="margin-top:14px">
-        <div class="foot"><div class="actions"><button class="btn" id="ok">ยืนยัน</button></div></div>`);
-      const inp = document.getElementById("pin"); setTimeout(()=>inp.focus(),50);
-      const go = async () => {
-        const p = inp.value.trim(); if(!p) return;
-        document.getElementById("ok").disabled = true;
-        if(await tryPin(p)){ setSavedPin(p); closeSheet(); res(p); }
-        else { document.getElementById("ok").disabled=false; inp.value=""; toast("PIN ไม่ถูกต้อง"); }
-      };
-      document.getElementById("ok").onclick = go;
-      inp.onkeydown = e => { if(e.key==="Enter") go(); };
-      document.getElementById("ov").querySelector(".x").onclick = ()=>{ closeSheet(); res(null); };
-    };
-    if(saved){ tryPin(saved).then(ok=>{ if(ok) res(saved); else { setSavedPin(""); show(); } }); }
-    else show();
+    document.getElementById("ok").onclick = go;
+    pin.onkeydown = e => { if(e.key==="Enter") go(); };
+    document.getElementById("ov").querySelector(".x").onclick = ()=>{ closeSheet(); res(null); };
   });
 }
-function setupPinSheet(){
-  sheet(`<h3>ตั้ง PIN เจ้าของแอป ${X}</h3>
-    <p class="muted small" style="margin:0">ใช้ PIN นี้ตอนสร้างทริป แก้ตั้งค่า และลบทริป ตั้งได้ครั้งเดียว ใช้ตัวเลข 4–6 หลัก</p>
-    <label class="f">PIN</label><input id="p1" class="i pinbox" type="password" inputmode="numeric" maxlength="6">
-    <label class="f">ใส่ PIN อีกครั้ง</label><input id="p2" class="i pinbox" type="password" inputmode="numeric" maxlength="6">
-    <div class="foot"><div class="actions"><button class="btn" id="ok">บันทึก PIN</button></div></div>`);
+async function ownerLogin(){ const a = await loginSheet("เข้าสู่ระบบเจ้าของทริป"); if(a){ toast("สวัสดี "+a.user); await loadTrips(); render(); } }
+function accountSheet(){
+  const a = auth(); if(!a) return ownerLogin();
+  sheet(`<h3>👤 ${esc(a.user)} ${X}</h3>
+    <div class="actions"><button class="btn ghost" onclick="changePinSheet()">เปลี่ยน PIN</button></div>
+    ${a.sup?`<div class="actions"><button class="btn ghost" onclick="addOwnerSheet()">+ เพิ่มเจ้าของทริปคนใหม่</button></div>`:""}
+    <div class="actions" style="margin-bottom:18px"><button class="btn danger" onclick="setAuth(null);closeSheet();route(false)">ออกจากระบบ</button></div>`);
+}
+function changePinSheet(){
+  const a = auth();
+  sheet(`<h3>เปลี่ยน PIN ${X}</h3>
+    <label class="f">PIN ใหม่ (ตัวเลข 4–6 หลัก)</label><input id="p1" class="i pinbox" type="password" inputmode="numeric" maxlength="6">
+    <label class="f">ใส่ PIN ใหม่อีกครั้ง</label><input id="p2" class="i pinbox" type="password" inputmode="numeric" maxlength="6">
+    <div class="foot"><div class="actions"><button class="btn" id="ok">บันทึก PIN ใหม่</button></div></div>`);
   document.getElementById("ok").onclick = async () => {
-    const a = p1.value.trim(), b = p2.value.trim();
-    if(!/^\d{4,6}$/.test(a)) return toast("PIN ต้องเป็นตัวเลข 4–6 หลัก");
-    if(a!==b) return toast("PIN สองช่องไม่ตรงกัน");
-    const {data, error} = await sb.rpc("trip_set_pin",{p_new:a});
-    if(error || !data) return toast("ตั้ง PIN ไม่ได้ (อาจตั้งไว้แล้ว)");
-    setSavedPin(a); closeSheet(); toast("ตั้ง PIN เรียบร้อย"); S.pinStatus="set"; await loadTrips(); render();
+    const x = p1.value.trim(), y = p2.value.trim();
+    if(!/^\d{4,6}$/.test(x)) return toast("PIN ต้องเป็นตัวเลข 4–6 หลัก");
+    if(x!==y) return toast("PIN สองช่องไม่ตรงกัน");
+    const {data} = await sb.rpc("trip_change_pin",{p_user:a.user, p_pin:a.pin, p_new:x});
+    if(!data) return toast("เปลี่ยน PIN ไม่ได้");
+    setAuth({...a, pin:x}); closeSheet(); toast("เปลี่ยน PIN แล้ว");
+  };
+}
+function addOwnerSheet(){
+  const a = auth();
+  sheet(`<h3>เพิ่มเจ้าของทริป ${X}</h3>
+    <p class="muted small" style="margin:0">เจ้าของคนใหม่จะเห็นและจัดการได้เฉพาะทริปของตัวเอง แนะนำให้เขาเปลี่ยน PIN หลังเข้าใช้ครั้งแรก</p>
+    <label class="f">ชื่อผู้ใช้ (ภาษาอังกฤษหรือตัวเลข)</label><input id="nu" class="i" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="เช่น Chutipun">
+    <label class="f">PIN เริ่มต้น (ตัวเลข 4–6 หลัก)</label><input id="np" class="i pinbox" type="text" inputmode="numeric" maxlength="6" autocomplete="off">
+    <div class="foot"><div class="actions"><button class="btn" id="ok">เพิ่มเจ้าของ</button></div></div>`);
+  document.getElementById("ok").onclick = async () => {
+    const u = nu.value.trim(), p = np.value.trim();
+    if(!/^[A-Za-z0-9_.-]{3,30}$/.test(u)) return toast("ชื่อผู้ใช้ใช้ภาษาอังกฤษ/ตัวเลข 3–30 ตัว");
+    if(!/^\d{4,6}$/.test(p)) return toast("PIN ต้องเป็นตัวเลข 4–6 หลัก");
+    const {data, error} = await sb.rpc("trip_owner_add",{p_user:a.user, p_pin:a.pin, p_new_user:u, p_new_pin:p});
+    if(error && /exists/.test(error.message)) return toast("มีชื่อผู้ใช้นี้แล้ว");
+    if(error || !data) return toast("เพิ่มไม่ได้");
+    closeSheet(); toast("เพิ่ม "+u+" แล้ว");
   };
 }
 
@@ -264,25 +285,28 @@ function render(){
   if(S.view==="home") return renderHome();
   if(S.view==="trip") return renderTrip();
 }
-function renderHome(){
-  const list = S.trips.map(t=>`
+function tripCards(arr){
+  return arr.map(t=>`
     <a class="card trip" href="#/t/${t.short_code}" style="text-decoration:none;color:inherit">
       <div class="pin">🧳</div>
       <div style="flex:1;min-width:0"><b>${esc(t.name)}</b>
         <span class="muted small">${t.place?esc(t.place)+" · ":""}${(t.members||[]).length} คน${t.currency2?" · ฿ + "+(CUR[t.currency2]?.s||t.currency2):""}</span></div>
       <span class="muted">›</span>
     </a>`).join("");
-  $app.innerHTML = `
-    <header class="top"><div class="row"><h1>✈️ ไปเที่ยวกัน</h1></div></header>
-    <div class="wrap">
-      ${S.pinStatus==="unset" ? `<div class="banner"><b>เริ่มต้นใช้งาน</b><div class="small muted" style="margin:4px 0 10px">เจ้าของแอปตั้ง PIN ก่อน เพื่อให้สร้างและลบทริปได้คนเดียว</div><button class="btn" onclick="setupPinSheet()">ตั้ง PIN เจ้าของแอป</button></div>`:""}
-      <div class="h2">ทริปของเรา</div>
-      ${list || `<div class="empty"><div class="e">🗺️</div>ยังไม่มีทริป<br><span class="small">เปิดลิงก์ทริปที่เพื่อนส่งให้ แล้วทริปจะมาอยู่ที่นี่</span></div>`}
-      ${S.pinStatus==="set" && !S.owner ? `<div style="text-align:center;margin-top:28px"><button class="ed" onclick="ownerLogin()">🔒 เจ้าของแอป</button></div>`:""}
-    </div>
-    ${S.owner ? `<button class="fab" onclick="tripSettings(null)">+ สร้างทริป</button>`:""}`;
 }
-async function ownerLogin(){ const p = await askPin("เข้าสู่ระบบเจ้าของแอป"); if(p){ await loadTrips(); render(); }
+function renderHome(){
+  const o = S.owner;
+  const shared = tripCards(S.shared||[]);
+  $app.innerHTML = `
+    <header class="top"><div class="row"><h1>✈️ ไปเที่ยวกัน</h1>
+      ${o?`<button class="iconbtn" onclick="accountSheet()" style="width:auto;padding:0 12px;font-size:15px">👤 ${esc(o.user)}</button>`:""}</div></header>
+    <div class="wrap">
+      ${o ? `<div class="h2">ทริปของฉัน</div>${tripCards(S.trips) || `<div class="empty"><div class="e">🗺️</div>ยังไม่มีทริป<br><span class="small">กด "+ สร้างทริป" ด้านล่าง</span></div>`}` : ""}
+      ${(!o || shared) ? `<div class="h2">${o?"ทริปที่เพื่อนแชร์มา":"ทริปของเรา"}</div>` : ""}
+      ${shared || (!o ? `<div class="empty"><div class="e">🗺️</div>ยังไม่มีทริป<br><span class="small">เปิดลิงก์ทริปที่เพื่อนส่งให้ แล้วทริปจะมาอยู่ที่นี่</span></div>` : "")}
+      ${!o ? `<div style="text-align:center;margin-top:28px"><button class="ed" onclick="ownerLogin()">🔒 เจ้าของทริป เข้าสู่ระบบ</button></div>`:""}
+    </div>
+    ${o ? `<button class="fab" onclick="tripSettings(null)">+ สร้างทริป</button>`:""}`;
 }
 
 function renderTrip(){
@@ -295,7 +319,7 @@ function renderTrip(){
       <div class="row">
         <a class="iconbtn" href="#/" style="text-decoration:none">‹</a>
         <h1>${esc(t.name)}<div class="sub"><span class="live"></span>${t.place?esc(t.place)+" · ":""}${members().length} คน${t.currency2?` · 1 ${CUR[t.currency2]?.s||t.currency2} = ${num(rate(),4)} ฿`:""}</div></h1>
-        <button class="iconbtn" onclick="tripSettings(S.trip)" title="ตั้งค่าทริป">⚙️</button>
+        ${(!auth() || auth().id===t.owner_id) ? `<button class="iconbtn" onclick="tripSettings(S.trip)" title="ตั้งค่าทริป">⚙️</button>` : `<span style="width:40px"></span>`}
       </div>
       <div class="tabs">${tabs.map(([k,n])=>`<button class="${S.tab===k?"on":""}" onclick="S.tab='${k}';render();scrollTo(0,0)">${n}</button>`).join("")}</div>
     </header>
@@ -416,9 +440,9 @@ function expenseForm(id){
   const sel = e ? [...(e.sharers||[])].filter(i=>members().some(m=>m.id===i)) : members().map(m=>m.id);
   let cur = e?.currency || "THB", category = e?.category || "food";
   sheet(`<h3>${e?"แก้ไขรายจ่าย":"จดรายจ่าย"} ${X}</h3>
-    <label class="f">รายการ</label><input id="ti" class="i" placeholder="เช่น ข้าวมันไก่ มื้อเที่ยง" value="${esc(e?.title||"")}">
+    <label class="f">รายการ</label><input id="ti" class="i" name="ptg-${uid()}" autocomplete="off" autocorrect="off" placeholder="เช่น ข้าวมันไก่ มื้อเที่ยง" value="${esc(e?.title||"")}"><div class="chips" id="sug" style="margin-top:8px"></div>
     <label class="f">จำนวนเงิน</label>
-    <div class="amtrow"><input id="am" class="i" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="${e?e.amount:""}">${curSeg(cur)}</div>
+    <div class="amtrow"><input id="am" class="i" autocomplete="off" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="${e?e.amount:""}">${curSeg(cur)}</div>
     <label class="f">หมวดหมู่</label><div class="chips" id="cat">${CATS.map(c=>`<button type="button" class="chip ${category===c.id?"on":""}" data-c="${c.id}">${c.e} ${c.name}</button>`).join("")}</div>
     <label class="f">หารกับใครบ้าง</label><div class="chips" id="sh">${chipsHTML(sel)}</div>
     <div class="foot"><div class="preview" id="pv"></div>
@@ -432,6 +456,14 @@ function expenseForm(id){
   };
   document.getElementById("am").oninput = upd;
   bindChips(document.getElementById("sh"), sel, upd);
+  const ti = document.getElementById("ti"), sug = document.getElementById("sug");
+  const titles = [...new Set(S.expenses.map(x=>x.title))];
+  ti.oninput = () => {
+    const q = ti.value.trim().toLowerCase();
+    const hits = q.length>=3 ? titles.filter(t=>t.toLowerCase().includes(q) && t.toLowerCase()!==q).slice(0,5) : [];
+    sug.innerHTML = hits.map(t=>`<button type="button" class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("");
+  };
+  sug.onclick = ev => { const b = ev.target.closest(".chip"); if(!b) return; ti.value = b.dataset.t; sug.innerHTML=""; };
   document.getElementById("cat").onclick = ev => { const b=ev.target.closest(".chip"); if(!b) return; category=b.dataset.c; document.querySelectorAll("#cat .chip").forEach(x=>x.classList.toggle("on",x===b)); };
   const cs = document.getElementById("cur");
   if(cs) cs.onclick = ev => { const b=ev.target.closest("button"); if(!b) return; cur=b.dataset.c; cs.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); upd(); };
@@ -465,9 +497,9 @@ function roundForm(id){
   const sel = r ? [...(r.payers||[])].filter(i=>members().some(m=>m.id===i)) : members().map(m=>m.id);
   let cur = r?.currency || "THB";
   sheet(`<h3>${r?"แก้ไขรอบเก็บเงิน":"เก็บเงินกองกลาง"} ${X}</h3>
-    <label class="f">ชื่อรอบ</label><input id="lb" class="i" placeholder="รอบที่ ${S.rounds.length+1}" value="${esc(r?.label||"")}">
+    <label class="f">ชื่อรอบ</label><input id="lb" class="i" autocomplete="off" placeholder="รอบที่ ${S.rounds.length+1}" value="${esc(r?.label||"")}">
     <label class="f">เก็บหัวละ</label>
-    <div class="amtrow"><input id="am" class="i" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="${r?r.per_head:""}">${curSeg(cur)}</div>
+    <div class="amtrow"><input id="am" class="i" autocomplete="off" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="${r?r.per_head:""}">${curSeg(cur)}</div>
     <label class="f">ใครจ่ายรอบนี้</label><div class="chips" id="sh">${chipsHTML(sel)}</div>
     <div class="foot"><div class="preview" id="pv"></div>
     <div class="actions">${r?`<button class="btn danger" id="del" style="width:auto">ลบ</button>`:""}<button class="btn" id="save">บันทึก</button></div></div>`);
@@ -492,14 +524,15 @@ function roundForm(id){
 }
 
 async function tripSettings(t){
-  const pin = await askPin(t ? "ตั้งค่าทริป" : "สร้างทริปใหม่");
-  if(!pin) return;
+  const a = auth() || await loginSheet(t ? "ตั้งค่าทริป" : "สร้างทริปใหม่");
+  if(!a) return;
+  if(t && t.owner_id !== a.id){ toast("ทริปนี้ไม่ใช่ของคุณ"); render(); return; }
   const ms = (t?.members||[]).map(m=>({...m}));
   if(!t) ms.push({id:uid(), name:""});
   const curOpts = `<option value="">ไม่มี (ใช้แต่เงินบาท)</option>` + Object.entries(CUR).filter(([k])=>k!=="THB").map(([k,v])=>`<option value="${k}" ${t?.currency2===k?"selected":""}>${v.n} (${v.s})</option>`).join("");
   sheet(`<h3>${t?"ตั้งค่าทริป":"สร้างทริปใหม่"} ${X}</h3>
-    <label class="f">ชื่อทริป</label><input id="nm" class="i" placeholder="เช่น มาเลย์ ธ.ค. 69" value="${esc(t?.name||"")}">
-    <label class="f">เที่ยวที่ไหน</label><input id="pl" class="i" placeholder="เช่น กัวลาลัมเปอร์ ปีนัง" value="${esc(t?.place||"")}">
+    <label class="f">ชื่อทริป</label><input id="nm" class="i" autocomplete="off" placeholder="เช่น มาเลย์ ธ.ค. 69" value="${esc(t?.name||"")}">
+    <label class="f">เที่ยวที่ไหน</label><input id="pl" class="i" autocomplete="off" placeholder="เช่น กัวลาลัมเปอร์ ปีนัง" value="${esc(t?.place||"")}">
     <label class="f">ใครไปบ้าง</label><div id="ms"></div>
     <button class="btn ghost" id="addm" type="button">+ เพิ่มชื่อ</button>
     <label class="f">สกุลเงินต่างประเทศ</label><select id="c2" class="i">${curOpts}</select>
@@ -510,7 +543,7 @@ async function tripSettings(t){
     <div class="foot"><div class="actions"><button class="btn" id="save">บันทึก</button></div></div>`);
   const msBox = document.getElementById("ms");
   const drawMs = () => {
-    msBox.innerHTML = ms.map((m,i)=>`<div class="mrow"><input class="i" data-i="${i}" placeholder="ชื่อเพื่อน" value="${esc(m.name)}"><button type="button" data-rm="${i}">✕</button></div>`).join("");
+    msBox.innerHTML = ms.map((m,i)=>`<div class="mrow"><input class="i" autocomplete="off" data-i="${i}" placeholder="ชื่อเพื่อน" value="${esc(m.name)}"><button type="button" data-rm="${i}">✕</button></div>`).join("");
   };
   msBox.oninput = e => { const i = e.target.dataset.i; if(i!==undefined) ms[i].name = e.target.value; };
   msBox.onclick = e => { const i = e.target.dataset.rm; if(i!==undefined){ ms.splice(+i,1); drawMs(); } };
@@ -525,8 +558,8 @@ async function tripSettings(t){
     const members = ms.map(m=>({id:m.id, name:m.name.trim()})).filter(m=>m.name);
     const currency2 = c2.value; const r = +document.getElementById("rt").value;
     if(currency2 && !(r>0)) return toast("ใส่เรทแลกเงินก่อนนะ");
-    const {data, error} = await sb.rpc("trip_save",{p_pin:pin, p_id:t?.id||null, p_name:name, p_place:document.getElementById("pl").value.trim(), p_members:members, p_currency2:currency2, p_rate:currency2?r:null});
-    if(error || !data){ setSavedPin(""); return toast("บันทึกไม่ได้ (PIN อาจไม่ถูกต้อง)"); }
+    const {data, error} = await sb.rpc("trip_save",{p_user:a.user, p_pin:a.pin, p_id:t?.id||null, p_name:name, p_place:document.getElementById("pl").value.trim(), p_members:members, p_currency2:currency2, p_rate:currency2?r:null});
+    if(error || !data){ return toast("บันทึกไม่ได้ ลองออกจากระบบแล้วเข้าใหม่"); }
     closeSheet(); toast("บันทึกแล้ว");
     if(!t){ const g = await sb.rpc("trip_get",{p_key:data}); location.hash = "#/t/" + (g.data?.trip?.short_code || data); }
     else { await loadTrip(tkey()); render(); }
@@ -534,7 +567,7 @@ async function tripSettings(t){
   if(t){
     document.getElementById("del").onclick = async () => {
       if(!confirmInline("del")) return;
-      const {data} = await sb.rpc("trip_delete",{p_pin:pin, p_id:t.id});
+      const {data} = await sb.rpc("trip_delete",{p_user:a.user, p_pin:a.pin, p_id:t.id});
       if(!data) return toast("ลบไม่ได้");
       forgetTrip(t.short_code); closeSheet(); toast("ลบทริปแล้ว"); location.hash = "#/";
     };

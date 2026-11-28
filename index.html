@@ -153,34 +153,44 @@ function closeSheet(){ document.getElementById("ov")?.remove(); document.body.cl
 const X = `<button class="x" onclick="closeSheet()">✕</button>`;
 
 // ---------- data ----------
+function myTrips(){ try{ return JSON.parse(localStorage.getItem("ptg_trips")||"[]"); }catch(e){ return []; } }
+function setMyTrips(a){ try{ localStorage.setItem("ptg_trips", JSON.stringify(a)); }catch(e){} }
+function rememberTrip(t){ const a = myTrips().filter(x=>x.code!==t.short_code); a.unshift({code:t.short_code, name:t.name, place:t.place||"", n:(t.members||[]).length, c2:t.currency2||""}); setMyTrips(a); }
+function forgetTrip(code){ setMyTrips(myTrips().filter(x=>x.code!==code)); }
 async function loadTrips(){
-  const [{data, error}, st] = await Promise.all([
-    sb.from("trip_trips").select("*").order("created_at",{ascending:false}),
-    sb.rpc("trip_pin_status")
-  ]);
-  if(error){ toast("โหลดข้อมูลไม่ได้ ลองใหม่อีกครั้ง"); return; }
-  S.trips = data || []; S.pinStatus = st.data;
+  const st = await sb.rpc("trip_pin_status"); S.pinStatus = st.data;
+  S.owner = false;
+  let list = myTrips().map(x=>({short_code:x.code, name:x.name, place:x.place, members:{length:x.n}, currency2:x.c2}));
+  const pin = savedPin();
+  if(pin){
+    const {data} = await sb.rpc("trip_list",{p_pin:pin});
+    if(Array.isArray(data)){ list = data; S.owner = true; } else setSavedPin("");
+  }
+  S.trips = list;
 }
-async function loadTrip(id){
-  const [t, e, r] = await Promise.all([
-    sb.from("trip_trips").select("*").eq("id",id).maybeSingle(),
-    sb.from("trip_expenses").select("*").eq("trip_id",id).order("created_at",{ascending:false}),
-    sb.from("trip_fund_rounds").select("*").eq("trip_id",id).order("created_at",{ascending:true}),
-  ]);
-  S.trip = t.data; S.expenses = e.data||[]; S.rounds = r.data||[];
+let lastJSON = "";
+async function loadTrip(key){
+  const {data, error} = await sb.rpc("trip_get",{p_key:key});
+  if(error){ return false; }
+  if(!data){ S.trip=null; S.expenses=[]; S.rounds=[]; forgetTrip(key.toUpperCase()); lastJSON=""; return true; }
+  const j = JSON.stringify(data); const changed = j!==lastJSON; lastJSON = j;
+  S.trip = data.trip; S.expenses = data.expenses||[]; S.rounds = data.rounds||[];
+  rememberTrip(S.trip);
+  return changed;
 }
-let reloadTimer;
-function subscribe(id){
-  if(S.channel){ sb.removeChannel(S.channel); S.channel=null; }
-  if(!id) return;
-  const again = () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(async()=>{ await loadTrip(id); if(!S.trip){ location.hash="#/"; return;} render(); }, 300); };
-  S.channel = sb.channel("trip-"+id)
-    .on("postgres_changes",{event:"*",schema:"public",table:"trip_expenses",filter:`trip_id=eq.${id}`},again)
-    .on("postgres_changes",{event:"*",schema:"public",table:"trip_fund_rounds",filter:`trip_id=eq.${id}`},again)
-    .on("postgres_changes",{event:"*",schema:"public",table:"trip_trips",filter:`id=eq.${id}`},again)
-    .subscribe();
+let pollTimer;
+function subscribe(key){
+  clearInterval(pollTimer);
+  if(!key) return;
+  pollTimer = setInterval(async()=>{
+    if(document.visibilityState!=="visible") return;
+    const changed = await loadTrip(key);
+    if(!S.trip){ location.hash="#/"; return; }
+    if(changed) render();
+  }, 6000);
 }
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") route(true); });
+const tkey = () => S.trip.short_code;
 
 // ---------- PIN ----------
 function askPin(title="ใส่ PIN เจ้าของทริป"){
@@ -223,7 +233,7 @@ function setupPinSheet(){
     if(a!==b) return toast("PIN สองช่องไม่ตรงกัน");
     const {data, error} = await sb.rpc("trip_set_pin",{p_new:a});
     if(error || !data) return toast("ตั้ง PIN ไม่ได้ (อาจตั้งไว้แล้ว)");
-    setSavedPin(a); closeSheet(); toast("ตั้ง PIN เรียบร้อย"); S.pinStatus="set"; render();
+    setSavedPin(a); closeSheet(); toast("ตั้ง PIN เรียบร้อย"); S.pinStatus="set"; await loadTrips(); render();
   };
 }
 
@@ -256,7 +266,7 @@ function render(){
 }
 function renderHome(){
   const list = S.trips.map(t=>`
-    <a class="card trip" href="#/trip/${t.id}" style="text-decoration:none;color:inherit">
+    <a class="card trip" href="#/t/${t.short_code}" style="text-decoration:none;color:inherit">
       <div class="pin">🧳</div>
       <div style="flex:1;min-width:0"><b>${esc(t.name)}</b>
         <span class="muted small">${t.place?esc(t.place)+" · ":""}${(t.members||[]).length} คน${t.currency2?" · ฿ + "+(CUR[t.currency2]?.s||t.currency2):""}</span></div>
@@ -267,9 +277,12 @@ function renderHome(){
     <div class="wrap">
       ${S.pinStatus==="unset" ? `<div class="banner"><b>เริ่มต้นใช้งาน</b><div class="small muted" style="margin:4px 0 10px">เจ้าของแอปตั้ง PIN ก่อน เพื่อให้สร้างและลบทริปได้คนเดียว</div><button class="btn" onclick="setupPinSheet()">ตั้ง PIN เจ้าของแอป</button></div>`:""}
       <div class="h2">ทริปของเรา</div>
-      ${list || `<div class="empty"><div class="e">🗺️</div>ยังไม่มีทริป<br><span class="small">เจ้าของแอปกด "สร้างทริป" ด้านล่าง</span></div>`}
+      ${list || `<div class="empty"><div class="e">🗺️</div>ยังไม่มีทริป<br><span class="small">เปิดลิงก์ทริปที่เพื่อนส่งให้ แล้วทริปจะมาอยู่ที่นี่</span></div>`}
+      ${S.pinStatus==="set" && !S.owner ? `<div style="text-align:center;margin-top:28px"><button class="ed" onclick="ownerLogin()">🔒 เจ้าของแอป</button></div>`:""}
     </div>
-    ${S.pinStatus==="set" ? `<button class="fab" onclick="tripSettings(null)">+ สร้างทริป</button>`:""}`;
+    ${S.owner ? `<button class="fab" onclick="tripSettings(null)">+ สร้างทริป</button>`:""}`;
+}
+async function ownerLogin(){ const p = await askPin("เข้าสู่ระบบเจ้าของแอป"); if(p){ await loadTrips(); render(); }
 }
 
 function renderTrip(){
@@ -429,15 +442,14 @@ function expenseForm(id){
     if(!title) return toast("ใส่ชื่อรายการก่อนนะ");
     if(!(amount>0)) return toast("ใส่จำนวนเงินก่อนนะ");
     if(!sel.length) return toast("เลือกคนหารอย่างน้อย 1 คน");
-    const row = {trip_id:S.trip.id, title, amount, currency:cur, category, sharers:sel};
     const btn = document.getElementById("save"); btn.disabled = true;
-    const {error} = e ? await sb.from("trip_expenses").update(row).eq("id",e.id) : await sb.from("trip_expenses").insert(row);
+    const {error} = await sb.rpc("trip_expense_save",{p_key:tkey(), p_id:e?e.id:null, p_title:title, p_amount:amount, p_currency:cur, p_category:category, p_sharers:sel});
     if(error){ btn.disabled=false; return toast("บันทึกไม่ได้ ลองใหม่"); }
-    closeSheet(); toast("บันทึกแล้ว"); await loadTrip(S.trip.id); render();
+    closeSheet(); toast("บันทึกแล้ว"); await loadTrip(tkey()); render();
   };
   if(e) document.getElementById("del").onclick = async () => {
     if(!confirmInline("del")) return;
-    await sb.from("trip_expenses").delete().eq("id",e.id); closeSheet(); toast("ลบแล้ว"); await loadTrip(S.trip.id); render();
+    await sb.rpc("trip_expense_delete",{p_key:tkey(), p_id:e.id}); closeSheet(); toast("ลบแล้ว"); await loadTrip(tkey()); render();
   };
 }
 // two-tap confirm (avoid browser dialogs)
@@ -469,14 +481,13 @@ function roundForm(id){
     const per_head = +document.getElementById("am").value;
     if(!(per_head>0)) return toast("ใส่จำนวนเงินต่อหัวก่อนนะ");
     if(!sel.length) return toast("เลือกคนจ่ายอย่างน้อย 1 คน");
-    const row = {trip_id:S.trip.id, label:document.getElementById("lb").value.trim()||null, per_head, currency:cur, payers:sel};
-    const {error} = r ? await sb.from("trip_fund_rounds").update(row).eq("id",r.id) : await sb.from("trip_fund_rounds").insert(row);
+    const {error} = await sb.rpc("trip_round_save",{p_key:tkey(), p_id:r?r.id:null, p_label:document.getElementById("lb").value.trim()||null, p_per_head:per_head, p_currency:cur, p_payers:sel});
     if(error) return toast("บันทึกไม่ได้ ลองใหม่");
-    closeSheet(); toast("บันทึกแล้ว"); await loadTrip(S.trip.id); render();
+    closeSheet(); toast("บันทึกแล้ว"); await loadTrip(tkey()); render();
   };
   if(r) document.getElementById("del").onclick = async () => {
     if(!confirmInline("del")) return;
-    await sb.from("trip_fund_rounds").delete().eq("id",r.id); closeSheet(); toast("ลบแล้ว"); await loadTrip(S.trip.id); render();
+    await sb.rpc("trip_round_delete",{p_key:tkey(), p_id:r.id}); closeSheet(); toast("ลบแล้ว"); await loadTrip(tkey()); render();
   };
 }
 
@@ -517,14 +528,15 @@ async function tripSettings(t){
     const {data, error} = await sb.rpc("trip_save",{p_pin:pin, p_id:t?.id||null, p_name:name, p_place:document.getElementById("pl").value.trim(), p_members:members, p_currency2:currency2, p_rate:currency2?r:null});
     if(error || !data){ setSavedPin(""); return toast("บันทึกไม่ได้ (PIN อาจไม่ถูกต้อง)"); }
     closeSheet(); toast("บันทึกแล้ว");
-    if(!t) location.hash = "#/trip/"+data; else { await loadTrip(t.id); render(); }
+    if(!t){ const g = await sb.rpc("trip_get",{p_key:data}); location.hash = "#/t/" + (g.data?.trip?.short_code || data); }
+    else { await loadTrip(tkey()); render(); }
   };
   if(t){
     document.getElementById("del").onclick = async () => {
       if(!confirmInline("del")) return;
       const {data} = await sb.rpc("trip_delete",{p_pin:pin, p_id:t.id});
       if(!data) return toast("ลบไม่ได้");
-      closeSheet(); toast("ลบทริปแล้ว"); location.hash = "#/";
+      forgetTrip(t.short_code); closeSheet(); toast("ลบทริปแล้ว"); location.hash = "#/";
     };
     document.getElementById("share").onclick = async () => {
       const url = location.href.split("#")[0] + "#/t/" + t.short_code;
@@ -537,21 +549,18 @@ async function tripSettings(t){
 
 // ---------- router ----------
 async function route(silent){
-  const sc = location.hash.match(/^#\/t\/([A-Za-z0-9]{4,8})/);
-  if(sc){
-    const {data} = await sb.from("trip_trips").select("id").eq("short_code", sc[1].toUpperCase()).maybeSingle();
-    location.replace("#/trip/" + (data?.id || "notfound-000000000000000000000000000"));
-    return;
-  }
-  const m = location.hash.match(/^#\/trip\/([0-9a-f-]{36})/);
+  const m = location.hash.match(/^#\/(?:t|trip)\/([A-Za-z0-9-]{4,40})/);
   if(m){
-    if(!silent){ S.tab = S.trip?.id===m[1] ? S.tab : "exp"; }
-    S.view="trip"; await loadTrip(m[1]);
-    if(!silent || S.channel?.topic !== "realtime:trip-"+m[1]) subscribe(m[1]);
+    const key = m[1];
+    if(!silent){ S.tab = (S.trip && (S.trip.short_code===key.toUpperCase() || S.trip.id===key)) ? S.tab : "exp"; lastJSON=""; }
+    S.view="trip"; await loadTrip(key);
+    if(S.trip && /^#\/trip\//.test(location.hash)){ history.replaceState(null,"","#/t/"+S.trip.short_code); }
+    subscribe(S.trip ? S.trip.short_code : null);
   } else {
     S.view="home"; subscribe(null); await loadTrips();
   }
-  if(!document.getElementById("ov") || !silent) { if(!silent) closeSheet(); render(); }
+  if(!silent) closeSheet();
+  if(!silent || !document.getElementById("ov")) render();
 }
 window.addEventListener("hashchange", ()=>route(false));
 $app.innerHTML = `<div class="empty" style="padding-top:40vh">กำลังโหลด…</div>`;

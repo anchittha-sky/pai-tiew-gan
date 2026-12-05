@@ -46,6 +46,7 @@ header.top .sub{font-size:13px;opacity:.85;font-weight:400}
 .exp .amt{text-align:right;white-space:nowrap}
 .exp .amt b{font-size:16px}
 .ph{display:inline-block;margin-top:3px;background:var(--teal-l);color:var(--teal-d);border-radius:8px;padding:1px 8px;font-size:13px;font-weight:600}
+.payer{display:inline-block;margin-top:4px;background:var(--coral-l);color:var(--red);border-radius:8px;padding:1px 8px;font-size:13px;font-weight:600}
 .who{font-size:13px;color:var(--muted);margin-top:3px}
 .fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:calc(env(safe-area-inset-bottom) + 18px);background:var(--coral);color:#fff;border-radius:999px;padding:14px 22px;font-weight:600;font-size:16px;box-shadow:0 6px 18px rgba(232,104,74,.45);z-index:6}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:12px 16px;font-weight:600;background:var(--teal);color:#fff;width:100%}
@@ -261,13 +262,14 @@ function addOwnerSheet(){
 // ---------- calculations ----------
 function calc(){
   const ms = members();
-  const per = {}; ms.forEach(m=>per[m.id]={spent:0, paid:0});
+  const per = {}; ms.forEach(m=>per[m.id]={spent:0, paid:0, fund:0, own:0});
   const byCat = {}; let total=0; const spentCur={};
   for(const e of S.expenses){
     const thb = toTHB(e.amount, e.currency);
     total += thb;
     byCat[e.category] = (byCat[e.category]||0) + thb;
-    spentCur[e.currency] = (spentCur[e.currency]||0) + (+e.amount);
+    if(e.paid_by && per[e.paid_by]){ per[e.paid_by].paid += thb; per[e.paid_by].own += thb; }
+    else spentCur[e.currency] = (spentCur[e.currency]||0) + (+e.amount);
     const sh = (e.sharers||[]).filter(id=>per[id]);
     if(sh.length){ const each = thb/sh.length; sh.forEach(id=>per[id].spent+=each); }
   }
@@ -275,7 +277,7 @@ function calc(){
   for(const r of S.rounds){
     const ps = (r.payers||[]).filter(id=>per[id]);
     fundCur[r.currency] = (fundCur[r.currency]||0) + (+r.per_head)*ps.length;
-    ps.forEach(id=>per[id].paid += toTHB(r.per_head, r.currency));
+    ps.forEach(id=>{ const v = toTHB(r.per_head, r.currency); per[id].paid += v; per[id].fund += v; });
   }
   return {per, byCat, total, spentCur, fundCur};
 }
@@ -349,7 +351,7 @@ function viewExpenses(){
       const foreign = e.currency!=="THB";
       html += `<div class="exp" onclick="expenseForm('${e.id}')">
         <div class="t"><b>${esc(e.title)}</b>
-          <div class="who">หาร ${n} · ${esc(sharerText(e.sharers))}</div></div>
+          <div class="who">หาร ${n} · ${esc(sharerText(e.sharers))}</div>${e.paid_by?`<div class="payer">💳 ${esc(mname(e.paid_by))}จ่าย</div>`:""}</div>
         <div class="amt"><b>${money(e.amount,e.currency)}</b>${foreign?`<div class="small muted">≈ ${money(toTHB(e.amount,e.currency))}</div>`:""}
           <div class="ph">คนละ ${money(each,e.currency)}</div>${foreign?`<div class="small muted">≈ ${money(toTHB(each,e.currency))}</div>`:""}</div>
       </div>`;
@@ -379,12 +381,12 @@ function viewFund(){
   const people = ms.map(m=>{
     const p = per[m.id], d = p.paid - p.spent;
     return `<div class="person"><div class="ava" style="background:${mcolor(m.id)}">${esc(m.name.slice(0,1))}</div>
-      <div class="n"><b>${esc(m.name)}</b><div class="small muted">จ่ายเข้ากองกลาง ${money(p.paid)} · ใช้ไป ${money(p.spent)}</div></div>
+      <div class="n"><b>${esc(m.name)}</b><div class="small muted">เข้ากองกลาง ${money(p.fund)}${p.own?` · ออกเอง ${money(p.own)}`:""} · ใช้ไป ${money(p.spent)}</div></div>
       <div style="text-align:right">${Math.abs(d)<0.005?`<b class="muted">พอดี</b>`: d>0?`<div class="small muted">ได้คืน</div><b class="pos">${money(d)}</b>`:`<div class="small muted">ต้องจ่ายเพิ่ม</div><b class="neg">${money(-d)}</b>`}</div></div>`;
   }).join("");
   return `
     <div class="card"><div class="muted small" style="margin-bottom:8px">💰 เงินกองกลางคงเหลือ</div><div class="stat">${boxes}</div>
-      ${S.trip.currency2?`<div class="small muted" style="margin-top:10px">เช็กกับเงินจริงในกระเป๋าคนถือเงินได้ทีละสกุล</div>`:""}</div>
+      <div class="small muted" style="margin-top:10px">${S.trip.currency2?"เช็กกับเงินจริงในกระเป๋าคนถือเงินได้ทีละสกุล · ":""}ไม่รวมรายการที่เพื่อนออกเงินเอง</div></div>
     <div class="h2">รอบที่เก็บเงิน</div>
     <div class="card" style="margin-top:6px">${rounds || `<div class="muted small">ยังไม่ได้เก็บเงิน กด "+ เก็บเงินรอบใหม่"</div>`}</div>
     <div class="h2">ใครได้คืน ใครต้องจ่ายเพิ่ม</div>
@@ -417,6 +419,10 @@ function viewSummary(){
 }
 
 // ---------- forms ----------
+function payerChips(payer){
+  return `<button type="button" class="chip ${!payer?"on":""}" data-p="">💰 เงินกองกลาง</button>` +
+    members().map(m=>`<button type="button" class="chip ${payer===m.id?"on":""}" data-p="${m.id}">${esc(m.name)}</button>`).join("");
+}
 function chipsHTML(sel){
   const ms = members(); const all = ms.length && ms.every(m=>sel.includes(m.id));
   return `<button type="button" class="chip all ${all?"on":""}" data-all="1">ทั้งหมด</button>` +
@@ -439,11 +445,13 @@ function expenseForm(id){
   const e = id ? S.expenses.find(x=>x.id===id) : null;
   const sel = e ? [...(e.sharers||[])].filter(i=>members().some(m=>m.id===i)) : members().map(m=>m.id);
   let cur = e?.currency || "THB", category = e?.category || "food";
+  let payer = (e?.paid_by && members().some(m=>m.id===e.paid_by)) ? e.paid_by : "";
   sheet(`<h3>${e?"แก้ไขรายจ่าย":"จดรายจ่าย"} ${X}</h3>
     <label class="f">รายการ</label><input id="ti" class="i" name="ptg-${uid()}" autocomplete="off" autocorrect="off" placeholder="เช่น ข้าวมันไก่ มื้อเที่ยง" value="${esc(e?.title||"")}"><div class="chips" id="sug" style="margin-top:8px"></div>
     <label class="f">จำนวนเงิน</label>
     <div class="amtrow"><input id="am" class="i" autocomplete="off" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="${e?e.amount:""}">${curSeg(cur)}</div>
     <label class="f">หมวดหมู่</label><div class="chips" id="cat">${CATS.map(c=>`<button type="button" class="chip ${category===c.id?"on":""}" data-c="${c.id}">${c.e} ${c.name}</button>`).join("")}</div>
+    <label class="f">ใครจ่าย</label><div class="chips" id="pb">${payerChips(payer)}</div>
     <label class="f">หารกับใครบ้าง</label><div class="chips" id="sh">${chipsHTML(sel)}</div>
     <div class="foot"><div class="preview" id="pv"></div>
     <div class="actions">${e?`<button class="btn danger" id="del" style="width:auto">ลบ</button>`:""}<button class="btn" id="save">บันทึก</button></div></div>`);
@@ -464,6 +472,8 @@ function expenseForm(id){
     sug.innerHTML = hits.map(t=>`<button type="button" class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("");
   };
   sug.onclick = ev => { const b = ev.target.closest(".chip"); if(!b) return; ti.value = b.dataset.t; sug.innerHTML=""; };
+  const pb = document.getElementById("pb");
+  pb.onclick = ev => { const b = ev.target.closest(".chip"); if(!b) return; payer = b.dataset.p; pb.innerHTML = payerChips(payer); };
   document.getElementById("cat").onclick = ev => { const b=ev.target.closest(".chip"); if(!b) return; category=b.dataset.c; document.querySelectorAll("#cat .chip").forEach(x=>x.classList.toggle("on",x===b)); };
   const cs = document.getElementById("cur");
   if(cs) cs.onclick = ev => { const b=ev.target.closest("button"); if(!b) return; cur=b.dataset.c; cs.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); upd(); };
@@ -475,7 +485,7 @@ function expenseForm(id){
     if(!(amount>0)) return toast("ใส่จำนวนเงินก่อนนะ");
     if(!sel.length) return toast("เลือกคนหารอย่างน้อย 1 คน");
     const btn = document.getElementById("save"); btn.disabled = true;
-    const {error} = await sb.rpc("trip_expense_save",{p_key:tkey(), p_id:e?e.id:null, p_title:title, p_amount:amount, p_currency:cur, p_category:category, p_sharers:sel});
+    const {error} = await sb.rpc("trip_expense_save",{p_key:tkey(), p_id:e?e.id:null, p_title:title, p_amount:amount, p_currency:cur, p_category:category, p_sharers:sel, p_paid_by:payer||null});
     if(error){ btn.disabled=false; return toast("บันทึกไม่ได้ ลองใหม่"); }
     closeSheet(); toast("บันทึกแล้ว"); await loadTrip(tkey()); render();
   };

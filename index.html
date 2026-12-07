@@ -406,7 +406,7 @@ function viewSummary(){
   const parts = CATS.filter(c=>byCat[c.id]).map(c=>({...c, v:byCat[c.id]})).sort((a,b)=>b.v-a.v);
   const legend = parts.map(p=>`<div><i style="background:${p.c}"></i><span>${p.e} ${p.name}</span><b>${Math.round(p.v/total*100)}%</b></div>`).join("");
   const catRows = parts.map(p=>`<div class="person"><div class="ava" style="background:${p.c}">${p.e}</div><div class="n"><b>${p.name}</b><div class="small muted">${S.expenses.filter(e=>cat(e.category).id===p.id).length} รายการ</div></div><b>${money(p.v)}</b></div>`).join("");
-  const ppl = members().map(m=>`<div class="person"><div class="ava" style="background:${mcolor(m.id)}">${esc(m.name.slice(0,1))}</div><div class="n"><b>${esc(m.name)}</b></div><b>${money(per[m.id].spent)}</b></div>`).join("");
+  const ppl = members().map(m=>`<div class="person" style="cursor:pointer" onclick="personDetail('${m.id}')"><div class="ava" style="background:${mcolor(m.id)}">${esc(m.name.slice(0,1))}</div><div class="n"><b>${esc(m.name)}</b><div class="small muted">กดดูรายละเอียด</div></div><b>${money(per[m.id].spent)}</b><span class="muted" style="margin-left:6px">›</span></div>`).join("");
   const curBox = S.trip.currency2 ? `<div class="stat" style="margin-top:12px">
       <div class="box"><div class="small muted">จ่ายเป็นเงินบาท</div><div class="v">${money(spentCur.THB||0)}</div></div>
       <div class="box"><div class="small muted">จ่ายเป็น${CUR[S.trip.currency2]?.n||S.trip.currency2}</div><div class="v">${money(spentCur[S.trip.currency2]||0,S.trip.currency2)}</div><div class="small muted">≈ ${money(toTHB(spentCur[S.trip.currency2]||0,S.trip.currency2))}</div></div></div>`:"";
@@ -416,6 +416,33 @@ function viewSummary(){
     <div class="card"><div style="display:flex;gap:16px;align-items:center">${donut(parts)}<div class="legend">${legend}</div></div></div>
     <div class="h2">แยกตามหมวด</div><div class="card" style="margin-top:6px">${catRows}</div>
     <div class="h2">แต่ละคนใช้ไป</div><div class="card" style="margin-top:6px">${ppl}</div>`;
+}
+
+function personDetail(id){
+  const {per} = calc(); const p = per[id]; if(!p) return;
+  const d = p.paid - p.spent;
+  let body = "";
+  for(const c of CATS){
+    const items = S.expenses.filter(e=>cat(e.category).id===c.id && (e.sharers||[]).includes(id));
+    if(!items.length) continue;
+    let sub = 0;
+    const rows = items.map(e=>{
+      const n = (e.sharers||[]).filter(x=>members().some(m=>m.id===x)).length || 1;
+      const mine = e.amount/n, mineTHB = toTHB(mine, e.currency); sub += mineTHB;
+      const foreign = e.currency!=="THB";
+      return `<div class="exp"><div class="t"><b>${esc(e.title)}</b>
+          <div class="who">${money(e.amount,e.currency)} หาร ${n}${e.paid_by?` · 💳 ${esc(mname(e.paid_by))}จ่าย`:""}</div></div>
+        <div class="amt"><b>${money(mine,e.currency)}</b>${foreign?`<div class="small muted">≈ ${money(mineTHB)}</div>`:""}</div></div>`;
+    }).join("");
+    body += `<div class="h2" style="margin-top:16px">${c.e} ${c.name}<span class="tot">${money(sub)}</span></div><div>${rows}</div>`;
+  }
+  sheet(`<h3><span class="ava" style="background:${mcolor(id)};margin-right:10px">${esc(mname(id).slice(0,1))}</span>${esc(mname(id))} ${X}</h3>
+    <div class="card" style="margin-top:4px;box-shadow:none;background:var(--bg)"><div class="muted small">ใช้ไปทั้งหมด</div><div class="big">${money(p.spent)}</div></div>
+    ${body || `<div class="empty">ยังไม่มีรายการที่หารกับคนนี้</div>`}
+    <div class="foot"><div class="card" style="margin-top:10px;box-shadow:none;background:var(--teal-l)">
+      <div class="small">เข้ากองกลาง ${money(p.fund)}${p.own?` · ออกเอง ${money(p.own)}`:""} · ใช้ไป ${money(p.spent)}</div>
+      <div style="margin-top:4px;font-weight:600">${Math.abs(d)<0.005?"พอดี": d>0?`ได้คืน <span class="pos">${money(d)}</span>`:`ต้องจ่ายเพิ่ม <span class="neg">${money(-d)}</span>`}</div>
+    </div></div>`);
 }
 
 // ---------- forms ----------
